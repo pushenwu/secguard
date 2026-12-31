@@ -1,0 +1,4 @@
+# 扫描本仓库时忽略测试夹具与生成的报告
+examples
+tests
+reports

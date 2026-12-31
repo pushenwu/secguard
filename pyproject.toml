@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secguard"
+version = "0.1.0"
+description = "自动化网络安全审查工具：源码、依赖、配置、本机防护与网络暴露面"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+secguard = "secguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["secguard*"]
