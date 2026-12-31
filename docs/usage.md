@@ -25,7 +25,7 @@ python -m secguard rules [--format text|json]
 | `--host HOST` | 扫描端口（内置 30+ 常见端口） |
 | `--ports LIST` | 自定义端口列表，如 `22,80,443` |
 | `--url URL` | HTTPS 证书检查 + Web 安全基线 |
-| `--pentest` | 开启主动验证探针（需同时 `--authorized`） |
+| `--pentest` | 开启主动验证探针：SQLi / XSS / 路径穿越 / 命令注入 / 开放重定向 / SSRF / XXE / SSTI / CRLF（需同时 `--authorized`） |
 | `--authorized` | 声明已获得目标测试授权 |
 | `--param a,b` | URL 无查询参数时指定要测试的参数名 |
 | `--insecure` | 忽略目标证书校验（自签名证书场景） |

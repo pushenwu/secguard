@@ -17,6 +17,10 @@
 - 参数 `file` 含 `..` 时返回 `root:x:0:0:...` → 路径穿越
 - 参数 `cmd` 含 `id` 时返回 `uid=0(...)` → 命令注入
 - 参数 `next` 为外部地址时 302 跳转 → 开放重定向
+- 参数 `next` 含 CR/LF 时原样写入 `Location` 响应头 → CRLF 响应头注入
+- 参数 `url` 为 `http://127.0.0.1/...` 时服务端代为请求 → SSRF
+- 参数 `name` 含 `7*7` 时输出求值结果 `49` → 服务端模板注入（SSTI）
+- `POST` 带 `<!ENTITY ... SYSTEM "http://...">` 的 XML 时解析外部实体 → XXE
 - 暴露 `/.env`、`/actuator/env`、`/backup.sql`
 - CORS 反射任意 Origin 且允许携带凭据
 - `Set-Cookie` 缺少 HttpOnly / SameSite；缺少全部安全响应头
@@ -36,7 +40,7 @@
 
 ### 已加固模式
 
-所有漏洞点逐一修复：补齐安全响应头（CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy、Permissions-Policy）、Cookie 加 `HttpOnly; SameSite=Lax`、CORS 不再反射来源、参数输出 `html.escape`、引号触发 SQL 错误的分支改为返回错误页、路径含 `..` 返回 400、命令分隔符不再执行、重定向只允许站内相对路径、敏感文件 404、`OPTIONS` 只返回 `GET, HEAD, POST, OPTIONS`、所有模拟服务要求认证。
+所有漏洞点逐一修复：补齐安全响应头（CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy、Permissions-Policy）、Cookie 加 `HttpOnly; SameSite=Lax`、CORS 不再反射来源、参数输出 `html.escape`、引号触发 SQL 错误的分支改为返回错误页、路径含 `..` 返回 400、命令分隔符不再执行、重定向只允许站内相对路径、不再替用户请求外部 URL（SSRF 关闭）、模板表达式不做求值、含 CRLF 的值被清洗、拒绝 `<!ENTITY` 的 XML、敏感文件 404、`OPTIONS` 只返回 `GET, HEAD, POST, OPTIONS`、所有模拟服务要求认证。
 
 ## 使用
 
@@ -52,7 +56,7 @@ python lab/simulate.py --log reports/my-lab-log.md
 
 1. **第 1 轮 · 红队**：对未加固靶场运行 `websec + pentest + services` 完整审查。
 2. **第 2 轮 · 蓝队**：把靶场切到已加固状态，用同一命令复测。
-3. **第 3 轮 · 红队**：用 URL 编码、注释、双写 `....//`、协议相对地址等 13 个绕过型载荷逐项复测，对比加固前后的拦截率。
+3. **第 3 轮 · 红队**：用 URL 编码、注释、双写 `....//`、协议相对地址、模板表达式、CRLF 载荷等 15 个绕过型载荷逐项复测，对比加固前后的拦截率。
 4. **第 4 轮 · 复盘**：输出加固前后评分、级别数量与规则差异对照。
 
 结果会写入 `docs/lab-attack-defense-log.md`，包含每轮的发现明细表、绕过用例结果表和结论。

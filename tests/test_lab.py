@@ -16,7 +16,7 @@ SKIP = {"secrets", "code", "deps", "config", "posture", "network"}
 class LabTests(unittest.TestCase):
     def setUp(self):
         self.lab = Lab(hardened=False).start(with_services=False)
-        self.url = f"http://127.0.0.1:{self.lab.web_port}/?id=1&q=1&file=1&next=1&cmd=1"
+        self.url = f"http://127.0.0.1:{self.lab.web_port}/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1"
 
     def tearDown(self):
         self.lab.stop()
@@ -36,6 +36,10 @@ class LabTests(unittest.TestCase):
             "SG-WEB-004",
             "SG-WEB-006",
             "SG-WEB-008",
+            "SG-PENTEST-007",
+            "SG-PENTEST-008",
+            "SG-PENTEST-009",
+            "SG-PENTEST-010",
         ):
             self.assertIn(expected, ids)
 

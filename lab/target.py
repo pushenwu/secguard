@@ -11,9 +11,13 @@
 from __future__ import annotations
 
 import html
+import re
 import socket
 import threading
+import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 LAB_SECURITY_HEADERS = {
@@ -88,9 +92,28 @@ def make_web_handler(state: dict):
                 headers["Access-Control-Allow-Credentials"] = "true"
 
             redirect_target = (query.get("next") or [""])[0]
+            if "\r" in redirect_target or "\n" in redirect_target:
+                location = "/" if hardened else redirect_target
+                return self._send(302, b"", {"Location": location, **headers})
             if redirect_target.startswith(("http://", "https://", "//")):
                 location = "/" if hardened else redirect_target
                 return self._send(302, b"", {"Location": location, **headers})
+
+            # 模拟 SSRF：vulnerable 模式会替用户请求内网地址
+            fetched_note = ""
+            url_value = (query.get("url") or [""])[0]
+            if url_value.startswith(("http://127.0.0.1", "http://localhost")) and not hardened:
+                try:
+                    with urllib.request.urlopen(url_value, timeout=2) as remote:
+                        fetched_note = "| fetched=" + remote.read(120).decode("utf-8", "replace")
+                except OSError:
+                    fetched_note = "| fetch_failed"
+
+            # 模拟 SSTI：vulnerable 模式会把模板表达式求值
+            template_note = ""
+            name_value = (query.get("name") or [""])[0]
+            if not hardened and "7*7" in name_value:
+                template_note = "| 49"
 
             uid = (query.get("id") or [""])[0]
             if "'" in uid or '"' in uid:
@@ -111,8 +134,38 @@ def make_web_handler(state: dict):
 
             if "cmd" in query and "id" in query["cmd"][0] and not hardened:
                 parts.append("| uid=0(lab) gid=0(lab)")
+            if fetched_note:
+                parts.append(fetched_note)
+            if template_note:
+                parts.append(template_note)
 
             return self._send(200, (" ".join(parts) + "</body></html>").encode(), headers)
+
+        def do_POST(self):  # noqa: N802
+            hardened = state["hardened"]
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length) if length else b""
+            if b"<!ENTITY" in body:
+                if hardened:
+                    return self._send(400, b"<error>DTD not allowed</error>")
+                # 模拟存在 XXE 漏洞的 XML 解析器：解析 SYSTEM 外部实体
+                match = re.search(rb"SYSTEM\s+[\"']([^\"']+)[\"']", body)
+                url = match.group(1).decode("utf-8", "replace") if match else ""
+                fetched = ""
+                if url.startswith("http://"):
+                    try:
+                        with urllib.request.urlopen(url, timeout=2) as remote:
+                            fetched = remote.read(120).decode("utf-8", "replace")
+                    except OSError:
+                        fetched = ""
+                elif url.startswith("file://"):
+                    try:
+                        file_path = urllib.parse.urlsplit(url).path
+                        fetched = Path(file_path).read_text(encoding="utf-8", errors="ignore")[:160]
+                    except OSError:
+                        fetched = ""
+                return self._send(200, f"<r>{fetched}</r>".encode())
+            return self._send(200, b"<r>ok</r>")
 
     return Handler
 

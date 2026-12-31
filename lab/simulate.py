@@ -91,6 +91,14 @@ def _redirect_hit(resp) -> bool:
     return resp.status in (301, 302, 303, 307, 308) and "evil.example" in resp.header("Location")
 
 
+def _ssti_hit(resp) -> bool:
+    return "49" in resp.body
+
+
+def _crlf_hit(resp) -> bool:
+    return resp.header("X-Secguard-Injected").strip() == "1"
+
+
 def _sensitive_hit(resp) -> bool:
     return resp.status == 200 and (
         "SECRET_KEY" in resp.body or "propertySources" in resp.body or "CREATE TABLE" in resp.body
@@ -108,6 +116,8 @@ BYPASS_CASES = [
     ("命令注入 · 管道分隔", "/?cmd=1%7Cid", _command_hit),
     ("开放重定向 · 外域 https", "/?next=https%3A%2F%2Fevil.example%2F", _redirect_hit),
     ("开放重定向 · 协议相对 //", "/?next=%2F%2Fevil.example%2F", _redirect_hit),
+    ("模板注入 · {{7*7}}", "/?name=%7B%7B7*7%7D%7D", _ssti_hit),
+    ("CRLF · 响应头注入", "/?next=x%0d%0aX-Secguard-Injected%3A%201", _crlf_hit),
     ("敏感文件 · /.env", "/.env", _sensitive_hit),
     ("敏感文件 · /actuator/env", "/actuator/env", _sensitive_hit),
     ("敏感文件 · /backup.sql", "/backup.sql", _sensitive_hit),
@@ -142,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
 
     lab = Lab(hardened=False).start(with_services=True)
     base_url = f"http://127.0.0.1:{lab.web_port}"
-    url = f"{base_url}/?id=1&q=1&file=1&next=1&cmd=1"
+    url = f"{base_url}/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1"
 
     out: list[str] = []
     out.append("# 虚拟靶场攻防模拟日志")

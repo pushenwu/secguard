@@ -1,6 +1,6 @@
 # 规则清单
 
-本文件由 `python -m secguard rules --format json` 的同一份数据生成，共 130 条规则条目。
+本文件由 `python -m secguard rules --format json` 的同一份数据生成，共 134 条规则条目。
 
 | 模块 | 条目数 |
 | --- | --- |
@@ -9,7 +9,7 @@
 | 依赖漏洞（deps） | 3 |
 | 部署配置（config） | 10 |
 | Web 安全基线（websec） | 31 |
-| 渗透验证（pentest） | 6 |
+| 渗透验证（pentest） | 10 |
 | 未授权服务（services） | 7 |
 | 本机防护（posture） | 7 |
 | 网络暴露面（network） | 39 |
@@ -120,6 +120,10 @@
 | `SG-PENTEST-004` | 严重 | 疑似命令注入 |
 | `SG-PENTEST-005` | 中危 | 开放重定向 |
 | `SG-PENTEST-006` | 提示 | 参数注入探测未发现明显问题（提示） |
+| `SG-PENTEST-007` | 高危 | 疑似 SSRF 服务端请求伪造 |
+| `SG-PENTEST-008` | 高危 | 疑似 XXE 外部实体注入 |
+| `SG-PENTEST-009` | 高危 | 疑似服务端模板注入 SSTI |
+| `SG-PENTEST-010` | 中危 | CRLF 注入 / HTTP 响应头注入 |
 
 ## 未授权服务（services）
 

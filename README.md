@@ -9,7 +9,7 @@
 | `deps` | 默认 / `--online` | 解析 `requirements*.txt`、`package.json`、`package-lock.json`、`go.mod`、`pom.xml`：未锁定版本的依赖；加 `--online` 时调用 OSV 漏洞库核对已知 CVE/GHSA |
 | `config` | 默认 | `.env` 与密钥文件是否被 `.gitignore` 排除、Dockerfile 以 root 运行、`:latest` 基础镜像、`curl \| sh`、`privileged`、挂载 `docker.sock` |
 | `websec` | `--url` | Web 安全基线：安全响应头、Cookie 属性、CORS 配置、HTTP→HTTPS 强制跳转、敏感路径暴露（`.git`、`.env`、Actuator、备份文件、Swagger 等 25 条）、目录列举、危险 HTTP 方法、版本信息泄露 |
-| `pentest` | `--pentest --authorized --url` | 参数注入验证：报错型 SQL 注入、反射型 XSS、路径穿越/任意文件读取、命令注入（`id` 回显）、开放重定向 |
+| `pentest` | `--pentest --authorized --url` | 主动验证：报错型 SQL 注入、反射型 XSS、路径穿越/任意文件读取、命令注入（`id` 回显）、开放重定向、SSRF（金丝雀回调）、XXE 外部实体、SSTI 模板注入、CRLF 响应头注入 |
 | `services` | `--pentest --authorized --host` | 未授权服务探测：Redis、Memcached、FTP 匿名登录、Elasticsearch、Docker Remote API、etcd、Consul |
 | `posture` | `--system` | 本机防护状态：Windows 防火墙 / Defender 实时防护 / SMBv1 / UAC；Linux 防火墙与 sshd 配置 |
 | `network` | `--host` / `--url` | 30+ 常见高危端口扫描（数据库、Redis、RDP、SMB、Docker、Kubelet 等）与 HTTPS 证书、协议版本、到期检查 |
@@ -64,6 +64,10 @@ python -m secguard rules
 - 路径穿越：注入 `../../etc/passwd`、`..\windows\win.ini` 并检查系统文件特征
 - 命令注入：注入 `;id` 等分隔符并检测 `uid=` 回显
 - 开放重定向：对 `next` / `redirect` / `url` 等参数注入外部域名并检查 `Location`
+- SSRF：把 `url` / `src` / `dest` 等参数指向本地金丝雀地址，看目标是否替我们发起请求（回调命中即确认）
+- XXE：向目标 POST 带外部实体的 XML，用金丝雀回调或 `/etc/passwd` 内容特征判断
+- SSTI：注入 `{{7*7}}` / `${7*7}` / `<%= 7*7 %>` 并检查响应是否出现求值结果 `49`
+- CRLF 注入：在跳转类参数中放入 `\r\nX-Secguard-Injected: 1`，检查响应头是否被注入新字段
 - 未授权服务：Redis `PING`、Memcached `version`、FTP 匿名登录、Elasticsearch / Docker API / etcd / Consul 的匿名只读接口
 
 **局限**：这是基于特征的探针，不覆盖盲注、时间盲注、二阶注入、存储型 XSS、业务逻辑漏洞与认证绕过，不能替代人工渗透测试；发现命中后请复核确认再修复。**未获授权请勿对他人系统使用 `--host`、`--url`、`--pentest`。**
@@ -100,7 +104,7 @@ python lab/simulate.py
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | 目录结构、执行流程、数据模型、规则编号约定、扩展方式 |
 | [docs/usage.md](docs/usage.md) | 参数、退出码、报告格式、CI 接入、忽略规则、常见问题 |
-| [docs/rules.md](docs/rules.md) | 130 条规则条目的分级清单 |
+| [docs/rules.md](docs/rules.md) | 134 条规则条目的分级清单 |
 | [docs/lab.md](docs/lab.md) | 虚拟靶场组成、启动方式与安全边界 |
 | [docs/lab-attack-defense-log.md](docs/lab-attack-defense-log.md) | 最近一次多轮攻防模拟的完整日志 |
 

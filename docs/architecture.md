@@ -17,7 +17,7 @@ secguard/
     deps.py           依赖清单解析 + OSV 在线漏洞核对
     config.py         .env / 密钥文件 / Dockerfile / docker-compose 配置卫生
     websec.py         Web 安全基线（响应头、Cookie、CORS、敏感路径、HTTP 方法）
-    pentest.py        参数注入验证探针（SQLi / XSS / 路径穿越 / 命令注入 / 开放重定向）
+    pentest.py        主动验证探针（SQLi / XSS / 路径穿越 / 命令注入 / 开放重定向 / SSRF / XXE / SSTI / CRLF）
     services.py       未授权服务探测（Redis / Memcached / FTP / ES / Docker API / etcd / Consul）
     posture.py        本机防护状态（Windows / Linux）
     network.py        端口扫描与 TLS 证书检查
@@ -57,7 +57,7 @@ tests/                unittest 用例（无外部依赖）
 | `SG-DEP-xxx` | deps | `SG-DEP-001` 依赖命中 OSV 漏洞 |
 | `SG-CFG-xxx` | config | `SG-CFG-014` 容器特权模式 |
 | `SG-WEB-xxx` | websec | `SG-WEB-004` CORS 任意来源 |
-| `SG-PENTEST-xxx` | pentest | `SG-PENTEST-001` 疑似 SQL 注入 |
+| `SG-PENTEST-xxx` | pentest | `SG-PENTEST-001` 疑似 SQL 注入、`SG-PENTEST-007` SSRF、`SG-PENTEST-008` XXE、`SG-PENTEST-009` SSTI、`SG-PENTEST-010` CRLF 注入 |
 | `SG-SVC-xxx` | services | `SG-SVC-001` Redis 未授权 |
 | `SG-HOST-xxx` | posture | `SG-HOST-001` 防火墙未启用 |
 | `SG-NET-xxx` | network | `SG-NET-001` 开放端口 |
@@ -72,6 +72,6 @@ tests/                unittest 用例（无外部依赖）
 ## 安全边界
 
 - 文件类检查是纯本地只读操作。
-- `websec` 只发送 GET / OPTIONS 请求；`pentest` 仅在查询参数后追加特征载荷并读取响应；`services` 只读取服务公开信息或执行无副作用的只读命令（Redis PING、Memcached version、FTP 匿名登录探测）。
+- `websec` 只发送 GET / OPTIONS 请求；`pentest` 仅在查询参数后追加特征载荷并读取响应，SSRF/XXE 探测使用进程内的本地金丝雀服务（127.0.0.1 随机端口）确认目标是否发起外部请求；`services` 只读取服务公开信息或执行无副作用的只读命令（Redis PING、Memcached version、FTP 匿名登录探测）。
 - 所有主动探测都需要显式传入 `--url` / `--host`，注入类探测还要 `--pentest --authorized`。
 - 靶场 `lab/` 只监听 127.0.0.1，不会暴露到局域网。
