@@ -84,6 +84,26 @@ python -m secguard audit . --online --fail-on high -o secguard-report.md
 
 在项目根目录放 `.secguardignore`，每行一条文件名通配（如 `tests`、`examples`、`*.min.js`），匹配到的路径不参与源码/密钥/配置扫描（`--host`、`--url`、`--system`、`--pentest` 不受影响）。
 
+## 虚拟靶场与攻防演练
+
+`lab/` 提供一个可切换“未加固 / 已加固”状态的本地靶场（Web 服务 + 7 个模拟服务，均只监听 127.0.0.1），并附带自动化的多轮攻防模拟脚本：
+
+```bash
+python lab/simulate.py
+```
+
+流程为「第 1 轮 红队扫描未加固靶场 → 第 2 轮 蓝队加固后复测 → 第 3 轮 红队绕过载荷复测 → 第 4 轮 复盘对照」，每轮结果与明细表写入 [docs/lab-attack-defense-log.md](docs/lab-attack-defense-log.md)。靶场说明见 [docs/lab.md](docs/lab.md)。
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | 目录结构、执行流程、数据模型、规则编号约定、扩展方式 |
+| [docs/usage.md](docs/usage.md) | 参数、退出码、报告格式、CI 接入、忽略规则、常见问题 |
+| [docs/rules.md](docs/rules.md) | 130 条规则条目的分级清单 |
+| [docs/lab.md](docs/lab.md) | 虚拟靶场组成、启动方式与安全边界 |
+| [docs/lab-attack-defense-log.md](docs/lab-attack-defense-log.md) | 最近一次多轮攻防模拟的完整日志 |
+
 ## 示例
 
 ```bash
@@ -98,5 +118,5 @@ python -m secguard audit . --url "http://127.0.0.1:8080/?id=1&q=1&file=1&next=1&
 ## 开发
 
 ```bash
-python -m unittest discover -s tests      # 48 个用例
+python -m unittest discover -s tests      # 51 个用例
 ```
