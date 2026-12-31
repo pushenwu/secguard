@@ -1,6 +1,6 @@
 # 规则清单
 
-本文件由 `python -m secguard rules --format json` 的同一份数据生成，共 134 条规则条目。
+本文件由 `python -m secguard rules --format json` 的同一份数据生成，共 173 条规则条目。
 
 | 模块 | 条目数 |
 | --- | --- |
@@ -8,11 +8,14 @@
 | 危险代码（code） | 21 |
 | 依赖漏洞（deps） | 3 |
 | 部署配置（config） | 10 |
+| 基础设施配置（iac） | 23 |
 | Web 安全基线（websec） | 31 |
+| 防护识别（protection） | 6 |
 | 渗透验证（pentest） | 10 |
 | 未授权服务（services） | 7 |
 | 本机防护（posture） | 7 |
 | 网络暴露面（network） | 39 |
+| 日志识别（logscan） | 10 |
 
 ## 凭据与密钥（secrets）
 
@@ -74,6 +77,34 @@
 | `SG-CFG-014` | 高危 | 容器以 privileged 特权模式运行 |
 | `SG-CFG-015` | 中危 | 容器挂载 Docker 守护进程套接字 |
 
+## 基础设施配置（iac）
+
+| 规则编号 | 级别 | 说明 |
+| --- | --- | --- |
+| `SG-IAC-001` | 高危 | Kubernetes 容器以 privileged 特权模式运行 |
+| `SG-IAC-002` | 中危 | Kubernetes 容器使用宿主机网络（hostNetwork） |
+| `SG-IAC-003` | 中危 | Kubernetes 容器使用宿主机 PID（hostPID） |
+| `SG-IAC-004` | 中危 | Kubernetes 挂载宿主机路径（hostPath） |
+| `SG-IAC-005` | 中危 | Kubernetes 容器以 root 用户运行（runAsUser: 0） |
+| `SG-IAC-006` | 中危 | Kubernetes 容器允许权限提升 |
+| `SG-IAC-007` | 低危 | Kubernetes 自动挂载服务账户令牌 |
+| `SG-IAC-008` | 高危 | Kubernetes 容器授予了 ALL 能力 |
+| `SG-IAC-009` | 低危 | Kubernetes 镜像使用 :latest 标签 |
+| `SG-IAC-010` | 低危 | Kubernetes 容器可写根文件系统 |
+| `SG-IAC-011` | 高危 | Kubernetes RBAC 使用通配权限（*） |
+| `SG-IAC-020` | 中危 | Terraform 资源允许公网访问（0.0.0.0/0） |
+| `SG-IAC-021` | 高危 | Terraform 数据库实例可被公网访问 |
+| `SG-IAC-022` | 高危 | Terraform 存储桶 ACL 为公网可读 |
+| `SG-IAC-023` | 中危 | Terraform 资源未开启加密 |
+| `SG-IAC-024` | 中危 | Terraform 资源忽略 TLS 校验 |
+| `SG-IAC-025` | 高危 | Terraform 资源使用通配权限（*） |
+| `SG-IAC-026` | 高危 | Terraform 管理端口对公网开放 |
+| `SG-IAC-030` | 中危 | Nginx 开启目录列举 |
+| `SG-IAC-031` | 高危 | Nginx 启用过期 TLS 协议 |
+| `SG-IAC-032` | 低危 | Nginx 暴露服务器版本 |
+| `SG-IAC-033` | 低危 | Nginx 后端使用明文 http 代理 |
+| `SG-IAC-034` | 低危 | Nginx 使用 if 条件做访问控制 |
+
 ## Web 安全基线（websec）
 
 | 规则编号 | 级别 | 说明 |
@@ -109,6 +140,17 @@
 | `SG-WEB-005` | 中危 | HTTP 未强制跳转到 HTTPS |
 | `SG-WEB-007` | 中危 | Web 目录允许列举 |
 | `SG-WEB-008` | 中危 | 服务端启用了不推荐的 HTTP 方法 |
+
+## 防护识别（protection）
+
+| 规则编号 | 级别 | 说明 |
+| --- | --- | --- |
+| `SG-PROT-001` | 提示 | 检测到 Web 防护 / CDN 层 |
+| `SG-PROT-002` | 低危 | 未识别到 WAF / CDN 防护指纹 |
+| `SG-PROT-003` | 提示 | WAF 能拦截常见注入探测 |
+| `SG-PROT-004` | 低危 | 未观察到 WAF 对注入特征串的拦截 |
+| `SG-PROT-005` | 提示 | 检测到速率限制 |
+| `SG-PROT-006` | 低危 | 未观察到速率限制 |
 
 ## 渗透验证（pentest）
 
@@ -192,3 +234,18 @@
 | `SG-NET-014` | 高危 | TLS 证书已过期 |
 | `SG-NET-015` | 中危 | TLS 证书即将过期 |
 | `SG-NET-016` | 提示 | HTTPS 配置检查通过（提示） |
+
+## 日志识别（logscan）
+
+| 规则编号 | 级别 | 说明 |
+| --- | --- | --- |
+| `SG-LOG-001` | 高危 | 疑似 SQL 注入请求 |
+| `SG-LOG-002` | 高危 | 疑似 XSS 攻击请求 |
+| `SG-LOG-003` | 高危 | 疑似路径穿越/文件读取请求 |
+| `SG-LOG-004` | 高危 | 疑似命令注入请求 |
+| `SG-LOG-005` | 中危 | 敏感路径探测 |
+| `SG-LOG-006` | 中危 | 扫描器/自动化工具特征 |
+| `SG-LOG-007` | 高危 | 疑似 Webshell / 代码执行特征 |
+| `SG-LOG-008` | 高危 | 疑似暴力破解（大量 401/403） |
+| `SG-LOG-009` | 中危 | 疑似目录/路径扫描（大量 404） |
+| `SG-LOG-010` | 提示 | 日志分析摘要 |

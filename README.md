@@ -8,7 +8,9 @@
 | `code` | 默认 | 危险代码用法：动态执行、pickle 反序列化、yaml 不安全加载、`shell=True`、SQL 字符串拼接、关闭 TLS 校验、`innerHTML`、弱哈希、调试模式、C 危险函数等（按语言扩展名生效） |
 | `deps` | 默认 / `--online` | 解析 `requirements*.txt`、`package.json`、`package-lock.json`、`go.mod`、`pom.xml`：未锁定版本的依赖；加 `--online` 时调用 OSV 漏洞库核对已知 CVE/GHSA |
 | `config` | 默认 | `.env` 与密钥文件是否被 `.gitignore` 排除、Dockerfile 以 root 运行、`:latest` 基础镜像、`curl \| sh`、`privileged`、挂载 `docker.sock` |
+| `iac` | 默认 | 基础设施配置识别：Kubernetes（privileged、hostNetwork/hostPID、hostPath、runAsUser=0、RBAC 通配）、Terraform（0.0.0.0/0 安全组、公网数据库、public-read、未加密）、Nginx（autoindex、过期 TLS、server_tokens、明文反代） |
 | `websec` | `--url` | Web 安全基线：安全响应头、Cookie 属性、CORS 配置、HTTP→HTTPS 强制跳转、敏感路径暴露（`.git`、`.env`、Actuator、备份文件、Swagger 等 25 条）、目录列举、危险 HTTP 方法、版本信息泄露 |
+| `protection` | `--url` | 防护识别：WAF/CDN 指纹（Cloudflare、Akamai、Sucuri、阿里云等 18 种）、注入特征串拦截验证、速率限制观测 |
 | `pentest` | `--pentest --authorized --url` | 主动验证：报错型 SQL 注入、反射型 XSS、路径穿越/任意文件读取、命令注入（`id` 回显）、开放重定向、SSRF（金丝雀回调）、XXE 外部实体、SSTI 模板注入、CRLF 响应头注入 |
 | `services` | `--pentest --authorized --host` | 未授权服务探测：Redis、Memcached、FTP 匿名登录、Elasticsearch、Docker Remote API、etcd、Consul |
 | `posture` | `--system` | 本机防护状态：Windows 防火墙 / Defender 实时防护 / SMBv1 / UAC；Linux 防火墙与 sshd 配置 |
@@ -29,7 +31,10 @@ python -m secguard audit . --online --format json -o reports/audit.json
 # 4. Web 安全基线 + 渗透验证（需你有目标授权）
 python -m secguard audit . --url "http://127.0.0.1:8080/?id=1&q=1" --pentest --authorized -o reports/web.html --format html
 
-# 5. 看全部规则
+# 5. 从访问日志中识别攻击与扫描行为
+python -m secguard logs access.log
+
+# 6. 看全部规则
 python -m secguard rules
 ```
 
@@ -104,7 +109,7 @@ python lab/simulate.py
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | 目录结构、执行流程、数据模型、规则编号约定、扩展方式 |
 | [docs/usage.md](docs/usage.md) | 参数、退出码、报告格式、CI 接入、忽略规则、常见问题 |
-| [docs/rules.md](docs/rules.md) | 134 条规则条目的分级清单 |
+| [docs/rules.md](docs/rules.md) | 173 条规则条目的分级清单 |
 | [docs/lab.md](docs/lab.md) | 虚拟靶场组成、启动方式与安全边界 |
 | [docs/lab-attack-defense-log.md](docs/lab-attack-defense-log.md) | 最近一次多轮攻防模拟的完整日志 |
 
@@ -122,5 +127,5 @@ python -m secguard audit . --url "http://127.0.0.1:8080/?id=1&q=1&file=1&next=1&
 ## 开发
 
 ```bash
-python -m unittest discover -s tests      # 51 个用例
+python -m unittest discover -s tests      # 62 个用例
 ```

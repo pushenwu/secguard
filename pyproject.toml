@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secguard"
-version = "0.2.0"
+version = "0.3.0"
 description = "自动化网络安全审查工具：源码、依赖、配置、本机防护与网络暴露面"
 readme = "README.md"
 requires-python = ">=3.10"

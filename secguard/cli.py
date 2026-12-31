@@ -54,11 +54,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     rules = sub.add_parser("rules", help="列出全部检查模块与规则")
     rules.add_argument("--format", choices=["text", "json"], default="text")
+
+    logs = sub.add_parser("logs", help="从访问日志中识别攻击与扫描行为")
+    logs.add_argument("path", help="日志文件或包含日志的目录")
+    logs.add_argument("--format", choices=["markdown", "json"], default="markdown", help="报告格式（默认 markdown）")
+    logs.add_argument("-o", "--output", help="把报告写入指定文件")
+    logs.add_argument("--fail-on", choices=_FAIL_ON_CHOICES, default="none", help="达到该级别返回非零退出码（默认 none）")
+    logs.add_argument("--quiet", action="store_true", help="仅输出文本结论")
     return parser
 
 
 def collect_rules() -> list[dict]:
-    from .checks import code, config, network, pentest, secrets, services, websec
+    from .checks import code, config, iac, network, pentest, protection, secrets, services, websec
 
     items: list[dict] = []
     for rule in secrets.SECRET_RULES:
@@ -91,6 +98,45 @@ def collect_rules() -> list[dict]:
         ("SG-PENTEST-008", "pentest", "疑似 XXE 外部实体注入", "high", ""),
         ("SG-PENTEST-009", "pentest", "疑似服务端模板注入 SSTI", "high", ""),
         ("SG-PENTEST-010", "pentest", "CRLF 注入 / HTTP 响应头注入", "medium", ""),
+        ("SG-IAC-001", "iac", "Kubernetes 容器以 privileged 特权模式运行", "high", ""),
+        ("SG-IAC-002", "iac", "Kubernetes 容器使用宿主机网络（hostNetwork）", "medium", ""),
+        ("SG-IAC-003", "iac", "Kubernetes 容器使用宿主机 PID（hostPID）", "medium", ""),
+        ("SG-IAC-004", "iac", "Kubernetes 挂载宿主机路径（hostPath）", "medium", ""),
+        ("SG-IAC-005", "iac", "Kubernetes 容器以 root 用户运行（runAsUser: 0）", "medium", ""),
+        ("SG-IAC-006", "iac", "Kubernetes 容器允许权限提升", "medium", ""),
+        ("SG-IAC-007", "iac", "Kubernetes 自动挂载服务账户令牌", "low", ""),
+        ("SG-IAC-008", "iac", "Kubernetes 容器授予了 ALL 能力", "high", ""),
+        ("SG-IAC-009", "iac", "Kubernetes 镜像使用 :latest 标签", "low", ""),
+        ("SG-IAC-010", "iac", "Kubernetes 容器可写根文件系统", "low", ""),
+        ("SG-IAC-011", "iac", "Kubernetes RBAC 使用通配权限（*）", "high", ""),
+        ("SG-IAC-020", "iac", "Terraform 资源允许公网访问（0.0.0.0/0）", "medium", ""),
+        ("SG-IAC-021", "iac", "Terraform 数据库实例可被公网访问", "high", ""),
+        ("SG-IAC-022", "iac", "Terraform 存储桶 ACL 为公网可读", "high", ""),
+        ("SG-IAC-023", "iac", "Terraform 资源未开启加密", "medium", ""),
+        ("SG-IAC-024", "iac", "Terraform 资源忽略 TLS 校验", "medium", ""),
+        ("SG-IAC-025", "iac", "Terraform 资源使用通配权限（*）", "high", ""),
+        ("SG-IAC-026", "iac", "Terraform 管理端口对公网开放", "high", ""),
+        ("SG-IAC-030", "iac", "Nginx 开启目录列举", "medium", ""),
+        ("SG-IAC-031", "iac", "Nginx 启用过期 TLS 协议", "high", ""),
+        ("SG-IAC-032", "iac", "Nginx 暴露服务器版本", "low", ""),
+        ("SG-IAC-033", "iac", "Nginx 后端使用明文 http 代理", "low", ""),
+        ("SG-IAC-034", "iac", "Nginx 使用 if 条件做访问控制", "low", ""),
+        ("SG-PROT-001", "protection", "检测到 Web 防护 / CDN 层", "info", ""),
+        ("SG-PROT-002", "protection", "未识别到 WAF / CDN 防护指纹", "low", ""),
+        ("SG-PROT-003", "protection", "WAF 能拦截常见注入探测", "info", ""),
+        ("SG-PROT-004", "protection", "未观察到 WAF 对注入特征串的拦截", "low", ""),
+        ("SG-PROT-005", "protection", "检测到速率限制", "info", ""),
+        ("SG-PROT-006", "protection", "未观察到速率限制", "low", ""),
+        ("SG-LOG-001", "logscan", "疑似 SQL 注入请求", "high", ""),
+        ("SG-LOG-002", "logscan", "疑似 XSS 攻击请求", "high", ""),
+        ("SG-LOG-003", "logscan", "疑似路径穿越/文件读取请求", "high", ""),
+        ("SG-LOG-004", "logscan", "疑似命令注入请求", "high", ""),
+        ("SG-LOG-005", "logscan", "敏感路径探测", "medium", ""),
+        ("SG-LOG-006", "logscan", "扫描器/自动化工具特征", "medium", ""),
+        ("SG-LOG-007", "logscan", "疑似 Webshell / 代码执行特征", "high", ""),
+        ("SG-LOG-008", "logscan", "疑似暴力破解（大量 401/403）", "high", ""),
+        ("SG-LOG-009", "logscan", "疑似目录/路径扫描（大量 404）", "medium", ""),
+        ("SG-LOG-010", "logscan", "日志分析摘要", "info", ""),
         ("SG-SVC-001", "services", "Redis 未授权访问", "high", ""),
         ("SG-SVC-002", "services", "Memcached 未授权访问", "medium", ""),
         ("SG-SVC-003", "services", "FTP 允许匿名登录", "high", ""),
@@ -132,6 +178,34 @@ def collect_rules() -> list[dict]:
     for rule_id, module, title, severity in builtin:
         items.append({"rule_id": rule_id, "module": module, "title": title, "severity": severity})
     return items
+
+
+def _cmd_logs(args) -> int:
+    root = Path(args.path)
+    if not root.exists():
+        print(f"错误：路径不存在：{root}", file=sys.stderr)
+        return EXIT_USAGE
+    from .logscan import analyze_path
+
+    report = analyze_path(root)
+    content = render(report, args.format)
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(content + "\n", encoding="utf-8")
+    if args.quiet:
+        counts = report.counts
+        summary = " / ".join(f"{SEVERITY_LABELS[s]} {counts[s.value]}" for s in Severity)
+        print(f"日志分析发现：{summary}" + (f"，报告已写入 {args.output}" if args.output else ""))
+    else:
+        print(content)
+    if args.fail_on == "none":
+        return EXIT_OK
+    threshold = Severity.parse(args.fail_on)
+    top = report.max_severity()
+    if top is not None and top.rank >= threshold.rank:
+        return EXIT_FINDINGS
+    return EXIT_OK
 
 
 def _cmd_rules(args) -> int:
@@ -212,6 +286,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_audit(args)
     if args.command == "rules":
         return _cmd_rules(args)
+    if args.command == "logs":
+        return _cmd_logs(args)
     parser.print_help()
     return EXIT_OK
 

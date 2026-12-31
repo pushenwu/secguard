@@ -10,12 +10,15 @@ secguard/
   models.py           Finding / AuditReport / Severity 数据模型与评分
   report.py           Markdown / JSON / HTML 三种报告渲染
   http.py             基于 urllib 的最小 HTTP 客户端（不跟随重定向、可选忽略证书）
+  logscan.py          访问日志攻击识别（`secguard logs` 子命令）
   checks/
     __init__.py       检查模块注册表 CHECK_MODULES
     secrets.py        硬编码凭据与密钥（正则 + 脱敏）
     code.py           危险代码用法（按语言扩展名的规则表）
     deps.py           依赖清单解析 + OSV 在线漏洞核对
     config.py         .env / 密钥文件 / Dockerfile / docker-compose 配置卫生
+    iac.py            Kubernetes / Terraform / Nginx 配置风险识别
+    protection.py     WAF/CDN 指纹、注入拦截验证、速率限制观测
     websec.py         Web 安全基线（响应头、Cookie、CORS、敏感路径、HTTP 方法）
     pentest.py        主动验证探针（SQLi / XSS / 路径穿越 / 命令注入 / 开放重定向 / SSRF / XXE / SSTI / CRLF）
     services.py       未授权服务探测（Redis / Memcached / FTP / ES / Docker API / etcd / Consul）
@@ -56,6 +59,9 @@ tests/                unittest 用例（无外部依赖）
 | `SG-CODE-xxx` | code | `SG-CODE-001` 动态代码执行 |
 | `SG-DEP-xxx` | deps | `SG-DEP-001` 依赖命中 OSV 漏洞 |
 | `SG-CFG-xxx` | config | `SG-CFG-014` 容器特权模式 |
+| `SG-IAC-xxx` | iac | `SG-IAC-001` Kubernetes 特权容器、`SG-IAC-026` Terraform 管理端口对公网开放 |
+| `SG-PROT-xxx` | protection | `SG-PROT-001` 检测到 WAF/CDN、`SG-PROT-005` 检测到速率限制 |
+| `SG-LOG-xxx` | logscan | `SG-LOG-001` 疑似 SQL 注入请求、`SG-LOG-008` 疑似暴力破解 |
 | `SG-WEB-xxx` | websec | `SG-WEB-004` CORS 任意来源 |
 | `SG-PENTEST-xxx` | pentest | `SG-PENTEST-001` 疑似 SQL 注入、`SG-PENTEST-007` SSRF、`SG-PENTEST-008` XXE、`SG-PENTEST-009` SSTI、`SG-PENTEST-010` CRLF 注入 |
 | `SG-SVC-xxx` | services | `SG-SVC-001` Redis 未授权 |

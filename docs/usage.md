@@ -9,6 +9,7 @@
 
 ```text
 python -m secguard audit [PATH] [选项]
+python -m secguard logs PATH [--format markdown|json] [-o FILE] [--fail-on LEVEL]
 python -m secguard rules [--format text|json]
 ```
 
@@ -19,7 +20,7 @@ python -m secguard rules [--format text|json]
 | `--format markdown\|json\|html` | 报告格式，默认 `markdown` |
 | `-o, --output FILE` | 报告写入文件（UTF-8） |
 | `--fail-on critical\|high\|medium\|low\|none` | 达到该级别返回退出码 `2`；默认 `high` |
-| `--skip MODULE[,MODULE]` | 跳过模块：`secrets`,`code`,`deps`,`config`,`websec`,`pentest`,`services`,`posture`,`network` |
+| `--skip MODULE[,MODULE]` | 跳过模块：`secrets`,`code`,`deps`,`config`,`iac`,`websec`,`protection`,`pentest`,`services`,`posture`,`network` |
 | `--online` | 通过 OSV API 核对依赖已知漏洞 |
 | `--system` | 检查本机防护状态 |
 | `--host HOST` | 扫描端口（内置 30+ 常见端口） |
@@ -60,6 +61,16 @@ python -m secguard audit . --url "https://example.com/item?id=1" --host example.
 # CI 门禁
 python -m secguard audit . --online --fail-on high
 ```
+
+### logs 子命令（日志攻击识别）
+
+```bash
+python -m secguard logs /var/log/nginx/access.log -o reports/log.md
+python -m secguard logs ./logs --fail-on high     # 发现高危则返回退出码 2
+```
+
+识别项：SQL 注入、XSS、路径穿越、命令注入、敏感路径探测、扫描器 UA（sqlmap/nikto/nuclei 等）、Webshell 特征，
+以及按来源 IP 聚合的暴力破解（≥10 次 401/403）与目录扫描（≥20 次 404）。支持 Combined Log Format，目录会递归分析 `.log/.txt/.out`。
 
 ## 报告格式
 

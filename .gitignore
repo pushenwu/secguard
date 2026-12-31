@@ -4,3 +4,5 @@ reports/
 .venv/
 *.egg-info/
 .capy-managed.json
+*.pem
+*.key

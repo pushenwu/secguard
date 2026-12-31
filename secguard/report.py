@@ -11,8 +11,14 @@ CATEGORY_LABELS = {
     "code": "代码安全",
     "deps": "依赖漏洞",
     "config": "部署配置",
+    "iac": "基础设施配置",
+    "websec": "Web 安全基线",
+    "protection": "防护识别",
+    "pentest": "渗透验证",
+    "services": "未授权服务",
     "posture": "本机防护",
     "network": "网络暴露面",
+    "log": "日志攻击识别",
     "engine": "引擎",
 }
 

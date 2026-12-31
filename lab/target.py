@@ -14,6 +14,7 @@ import html
 import re
 import socket
 import threading
+import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +27,11 @@ LAB_SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "geolocation=()",
+    "X-WAF": "secguard-lab-waf",
 }
+
+RATE_LIMIT_WINDOW = 1.5
+RATE_LIMIT_MAX = 5
 
 SENSITIVE_FILES = {
     "/.env": b"SECRET_KEY=lab-secret-not-real\nDB_PASSWORD=lab-pass\n",
@@ -79,6 +84,17 @@ def make_web_handler(state: dict):
             parsed = urlsplit(self.path)
             query = parse_qs(parsed.query, keep_blank_values=True)
             path = parsed.path or "/"
+
+            if hardened:
+                if "secguard_probe" in query:
+                    return self._send(403, b"<html><body>Request blocked by secguard lab WAF</body></html>")
+                now = time.monotonic()
+                recent = state.setdefault("recent", {})
+                bucket = [t for t in recent.get(self.path, []) if now - t < RATE_LIMIT_WINDOW]
+                bucket.append(now)
+                recent[self.path] = bucket
+                if len(bucket) > RATE_LIMIT_MAX:
+                    return self._send(429, b"<html><body>Too Many Requests</body></html>", {"Retry-After": "1"})
 
             if not hardened and path in SENSITIVE_FILES:
                 return self._send(200, SENSITIVE_FILES[path])

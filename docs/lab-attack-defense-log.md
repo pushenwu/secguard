@@ -2,10 +2,10 @@
 
 > 本文件由 `python lab/simulate.py` 自动生成，每次运行会覆盖；用于记录 secguard 虚拟靶场上的多轮攻防演练过程。
 
-- **运行时间**：2026-12-31 17:05:54 +0800
+- **运行时间**：2026-12-31 17:10:20 +0800
 - **运行环境**：Windows 10 / Python 3.10.10
 - **靶场实现**：`lab/target.py`（仅监听 127.0.0.1）
-- **目标 Web**：`http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1`
+- **目标 Web**：`http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1`
 - **模拟服务端口**：21, 2375, 2379, 6379, 8500, 9200, 11211
 - **检查范围**：`websec` + `pentest` + `services`（跳过与本机无关的文件类检查）
 
@@ -13,71 +13,77 @@
 
 | 轮次 | 时间 | 角色 | 评分 | 严重 | 高危 | 中危 | 低危 | 提示 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 第 1 轮 | 2026-12-31 17:05:54 +0800 | 红队 | 0 | 5 | 17 | 7 | 1 | 0 |
-| 第 2 轮 | 2026-12-31 17:05:55 +0800 | 蓝队 | 91 | 0 | 0 | 1 | 1 | 1 |
-| 第 3 轮 | 2026-12-31 17:05:56 +0800 | 红队 | — | — | — | — | — | — |
-| 第 4 轮 | 2026-12-31 17:05:57 +0800 | 裁判 | — | — | — | — | — | — |
+| 第 1 轮 | 2026-12-31 17:10:20 +0800 | 红队 | 0 | 5 | 17 | 7 | 4 | 0 |
+| 第 2 轮 | 2026-12-31 17:10:21 +0800 | 蓝队 | 91 | 0 | 0 | 1 | 1 | 4 |
+| 第 3 轮 | 2026-12-31 17:10:23 +0800 | 红队 | — | — | — | — | — | — |
+| 第 4 轮 | 2026-12-31 17:10:23 +0800 | 裁判 | — | — | — | — | — | — |
 
 ## 第 1 轮 · 红队：未加固靶场基线攻击
 
-- **时间**：2026-12-31 17:05:54 +0800
+- **时间**：2026-12-31 17:10:20 +0800
 - **角色**：红队
 - **动作**：以 `--url ... --host 127.0.0.1 --pentest --authorized` 对未加固靶场执行完整审查（Web 基线 + 参数注入 + 未授权服务探测）。
 
-**扫描结果**：评分 0/100，严重 5 / 高危 17 / 中危 7 / 低危 1 / 提示 0。
+**扫描结果**：评分 0/100，严重 5 / 高危 17 / 中危 7 / 低危 4 / 提示 0。
 
 | 级别 | 规则 | 问题 | 位置 |
 | --- | --- | --- | --- |
 | 严重 | `SG-SVC-005` | Docker Remote API 未授权访问 | `-` |
-| 严重 | `SG-PENTEST-001` | 疑似 SQL 注入（参数 id） | `http://127.0.0.1:8089/?id=%27&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 严重 | `SG-PENTEST-004` | 疑似命令注入（参数 cmd） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=%3Bid&url=1&name=1` |
-| 严重 | `SG-WEB-006` | 敏感路径暴露：/.env | `http://127.0.0.1:8089/.env` |
-| 严重 | `SG-WEB-006` | 敏感路径暴露：/backup.sql | `http://127.0.0.1:8089/backup.sql` |
+| 严重 | `SG-PENTEST-001` | 疑似 SQL 注入（参数 id） | `http://127.0.0.1:1425/?id=%27&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 严重 | `SG-PENTEST-004` | 疑似命令注入（参数 cmd） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=%3Bid&url=1&name=1` |
+| 严重 | `SG-WEB-006` | 敏感路径暴露：/.env | `http://127.0.0.1:1425/.env` |
+| 严重 | `SG-WEB-006` | 敏感路径暴露：/backup.sql | `http://127.0.0.1:1425/backup.sql` |
 | 高危 | `SG-SVC-001` | Redis 未授权访问（无认证） | `-` |
 | 高危 | `SG-SVC-003` | FTP 允许匿名登录 | `-` |
 | 高危 | `SG-SVC-004` | Elasticsearch 未授权访问 | `-` |
 | 高危 | `SG-SVC-006` | etcd 未授权访问 | `-` |
 | 高危 | `SG-SVC-007` | Consul 未授权访问 | `-` |
-| 高危 | `SG-PENTEST-008` | 疑似 XXE 外部实体注入 | `http://127.0.0.1:8089/` |
-| 高危 | `SG-PENTEST-003` | 疑似路径穿越/任意文件读取（参数 file） | `http://127.0.0.1:8089/?id=1&q=1&file=..%2F..%2F..%2F..%2F..%2F..%2Fetc%2Fpasswd&next=1&cmd=1&url=1&name=1` |
-| 高危 | `SG-PENTEST-009` | 疑似服务端模板注入 SSTI（参数 name） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=%7B%7B7%2A7%7D%7D` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 name） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E` |
-| 高危 | `SG-PENTEST-007` | 疑似 SSRF 服务端请求伪造（参数 url） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=http%3A%2F%2F127.0.0.1%3A8161%2Fssrf-canary%2Furl&name=1` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 cmd） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&url=1&name=1` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 next） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&cmd=1&url=1&name=1` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 file） | `http://127.0.0.1:8089/?id=1&q=1&file=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&next=1&cmd=1&url=1&name=1` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 q） | `http://127.0.0.1:8089/?id=1&q=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&file=1&next=1&cmd=1&url=1&name=1` |
-| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 id） | `http://127.0.0.1:8089/?id=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 高危 | `SG-WEB-004` | CORS 配置允许任意来源读取 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 高危 | `SG-WEB-006` | 敏感路径暴露：/actuator/env | `http://127.0.0.1:8089/actuator/env` |
+| 高危 | `SG-PENTEST-008` | 疑似 XXE 外部实体注入 | `http://127.0.0.1:1425/` |
+| 高危 | `SG-PENTEST-003` | 疑似路径穿越/任意文件读取（参数 file） | `http://127.0.0.1:1425/?id=1&q=1&file=..%2F..%2F..%2F..%2F..%2F..%2Fetc%2Fpasswd&next=1&cmd=1&url=1&name=1` |
+| 高危 | `SG-PENTEST-009` | 疑似服务端模板注入 SSTI（参数 name） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=%7B%7B7%2A7%7D%7D` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 name） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E` |
+| 高危 | `SG-PENTEST-007` | 疑似 SSRF 服务端请求伪造（参数 url） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=http%3A%2F%2F127.0.0.1%3A1514%2Fssrf-canary%2Furl&name=1` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 cmd） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&url=1&name=1` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 next） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&cmd=1&url=1&name=1` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 file） | `http://127.0.0.1:1425/?id=1&q=1&file=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&next=1&cmd=1&url=1&name=1` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 q） | `http://127.0.0.1:1425/?id=1&q=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&file=1&next=1&cmd=1&url=1&name=1` |
+| 高危 | `SG-PENTEST-002` | 疑似反射型 XSS（参数 id） | `http://127.0.0.1:1425/?id=sgx7%3Cscript%3Esgx1%3C%2Fscript%3E&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 高危 | `SG-WEB-004` | CORS 配置允许任意来源读取 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 高危 | `SG-WEB-006` | 敏感路径暴露：/actuator/env | `http://127.0.0.1:1425/actuator/env` |
 | 中危 | `SG-SVC-002` | Memcached 未授权访问 | `-` |
-| 中危 | `SG-PENTEST-005` | 开放重定向（参数 next） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=https%3A%2F%2Fsecguard-canary.example&cmd=1&url=1&name=1` |
-| 中危 | `SG-PENTEST-010` | CRLF 注入 / HTTP 响应头注入（参数 next） | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=x%0D%0AX-Secguard-Injected%3A+1&cmd=1&url=1&name=1` |
-| 中危 | `SG-WEB-001` | 缺少 Web 安全响应头 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 中危 | `SG-WEB-003` | Cookie session 属性不完整 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 中危 | `SG-WEB-005` | HTTP 未强制跳转到 HTTPS | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 中危 | `SG-WEB-008` | 服务端启用了不推荐的 HTTP 方法 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 低危 | `SG-WEB-002` | 响应头泄露服务器与框架版本 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 中危 | `SG-PENTEST-005` | 开放重定向（参数 next） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=https%3A%2F%2Fsecguard-canary.example&cmd=1&url=1&name=1` |
+| 中危 | `SG-PENTEST-010` | CRLF 注入 / HTTP 响应头注入（参数 next） | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=x%0D%0AX-Secguard-Injected%3A+1&cmd=1&url=1&name=1` |
+| 中危 | `SG-WEB-001` | 缺少 Web 安全响应头 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 中危 | `SG-WEB-003` | Cookie session 属性不完整 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 中危 | `SG-WEB-005` | HTTP 未强制跳转到 HTTPS | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 中危 | `SG-WEB-008` | 服务端启用了不推荐的 HTTP 方法 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 低危 | `SG-PROT-002` | 未识别到 WAF / CDN 防护指纹 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 低危 | `SG-PROT-006` | 未观察到速率限制 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 低危 | `SG-PROT-004` | 未观察到 WAF 对注入特征串的拦截 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1&secguard_probe=1%27+OR+%271%27%3D%271` |
+| 低危 | `SG-WEB-002` | 响应头泄露服务器与框架版本 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
 
 
 ## 第 2 轮 · 蓝队：加固后复测
 
-- **时间**：2026-12-31 17:05:55 +0800
+- **时间**：2026-12-31 17:10:21 +0800
 - **角色**：蓝队
 - **动作**：切换靶场为已加固状态（安全响应头、输出转义、参数化查询语义、路径白名单、命令分隔符屏蔽、重定向白名单、CORS 关闭、Cookie 属性补齐、敏感端点下线、只保留安全 HTTP 方法、未授权服务全部要求认证），随后用同一命令复测。
 
-**扫描结果**：评分 91/100，严重 0 / 高危 0 / 中危 1 / 低危 1 / 提示 1。
+**扫描结果**：评分 91/100，严重 0 / 高危 0 / 中危 1 / 低危 1 / 提示 4。
 
 | 级别 | 规则 | 问题 | 位置 |
 | --- | --- | --- | --- |
-| 中危 | `SG-WEB-005` | HTTP 未强制跳转到 HTTPS | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 低危 | `SG-WEB-002` | 响应头泄露服务器与框架版本 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
-| 提示 | `SG-PENTEST-006` | 参数注入探测未发现明显问题 | `http://127.0.0.1:8089/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 中危 | `SG-WEB-005` | HTTP 未强制跳转到 HTTPS | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 低危 | `SG-WEB-002` | 响应头泄露服务器与框架版本 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 提示 | `SG-PENTEST-006` | 参数注入探测未发现明显问题 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 提示 | `SG-PROT-001` | 检测到 Web 防护 / CDN 层 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 提示 | `SG-PROT-005` | 检测到速率限制 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1` |
+| 提示 | `SG-PROT-003` | WAF 能拦截常见注入探测 | `http://127.0.0.1:1425/?id=1&q=1&file=1&next=1&cmd=1&url=1&name=1&secguard_probe=1%27+OR+%271%27%3D%271` |
 
 
 ## 第 3 轮 · 红队：编码与绕过载荷复测
 
-- **时间**：2026-12-31 17:05:56 +0800
+- **时间**：2026-12-31 17:10:23 +0800
 - **角色**：红队
 - **动作**：在已加固靶场上使用 URL 编码、注释、双写 `....//`、协议相对地址等绕过型载荷逐项复测，并与未加固时的结果对照。（注：此轮为逐项手工探测，不经过 secguard 扫描器。）
 
@@ -105,7 +111,7 @@
 
 ## 第 4 轮 · 复盘：加固前后对照
 
-- **时间**：2026-12-31 17:05:57 +0800
+- **时间**：2026-12-31 17:10:23 +0800
 - **角色**：裁判
 - **动作**：对比两轮扫描与绕过复测结果，给出结论。
 
@@ -161,7 +167,7 @@
 | 严重 | 5 | 0 |
 | 高危 | 17 | 0 |
 | 中危 | 7 | 1 |
-| 低危 | 1 | 1 |
+| 低危 | 4 | 1 |
 | 绕过用例拦截率 | 0/15 | 15/15 |
 
 - 已消除的中高危规则：SG-PENTEST-001, SG-PENTEST-002, SG-PENTEST-003, SG-PENTEST-004, SG-PENTEST-005, SG-PENTEST-007, SG-PENTEST-008, SG-PENTEST-009, SG-PENTEST-010, SG-SVC-001, SG-SVC-002, SG-SVC-003, SG-SVC-004, SG-SVC-005, SG-SVC-006, SG-SVC-007, SG-WEB-001, SG-WEB-003, SG-WEB-004, SG-WEB-006, SG-WEB-008

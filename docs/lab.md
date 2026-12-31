@@ -40,7 +40,7 @@
 
 ### 已加固模式
 
-所有漏洞点逐一修复：补齐安全响应头（CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy、Permissions-Policy）、Cookie 加 `HttpOnly; SameSite=Lax`、CORS 不再反射来源、参数输出 `html.escape`、引号触发 SQL 错误的分支改为返回错误页、路径含 `..` 返回 400、命令分隔符不再执行、重定向只允许站内相对路径、不再替用户请求外部 URL（SSRF 关闭）、模板表达式不做求值、含 CRLF 的值被清洗、拒绝 `<!ENTITY` 的 XML、敏感文件 404、`OPTIONS` 只返回 `GET, HEAD, POST, OPTIONS`、所有模拟服务要求认证。
+所有漏洞点逐一修复：补齐安全响应头（CSP、X-Frame-Options、X-Content-Type-Options、Referrer-Policy、Permissions-Policy）、Cookie 加 `HttpOnly; SameSite=Lax`、CORS 不再反射来源、参数输出 `html.escape`、引号触发 SQL 错误的分支改为返回错误页、路径含 `..` 返回 400、命令分隔符不再执行、重定向只允许站内相对路径、不再替用户请求外部 URL（SSRF 关闭）、模板表达式不做求值、含 CRLF 的值被清洗、拒绝 `<!ENTITY` 的 XML、敏感文件 404、`OPTIONS` 只返回 `GET, HEAD, POST, OPTIONS`、所有模拟服务要求认证；同时加上 `X-WAF: secguard-lab-waf` 响应头、对含 `secguard_probe` 的注入特征串返回 403，并对同一 URL 1.5 秒内超过 5 次的请求返回 429（用于演示 `protection` 模块的防护识别）。
 
 ## 使用
 
