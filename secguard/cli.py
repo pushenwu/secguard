@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     audit = sub.add_parser("audit", help="对项目目录执行安全审查")
     audit.add_argument("path", nargs="?", default=".", help="待审查的项目目录（默认当前目录）")
-    audit.add_argument("--format", choices=["markdown", "json"], default="markdown", help="报告格式（默认 markdown）")
+    audit.add_argument("--format", choices=["markdown", "json", "html"], default="markdown", help="报告格式（默认 markdown）")
     audit.add_argument("-o", "--output", help="把报告写入指定文件（默认输出到标准输出）")
     audit.add_argument(
         "--fail-on",
@@ -45,7 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--system", action="store_true", help="检查本机安全防护状态（防火墙/杀毒/SMBv1/UAC 等）")
     audit.add_argument("--host", help="扫描目标主机的开放端口（只应对你拥有或已获授权的目标使用）")
     audit.add_argument("--ports", help="与 --host 搭配，逗号分隔的端口列表（默认内置常见端口）")
-    audit.add_argument("--url", help="检查 HTTPS 站点的证书、协议版本与到期时间")
+    audit.add_argument("--url", help="检查 HTTPS 站点的证书、协议版本与到期时间，并做 Web 安全基线检查")
+    audit.add_argument("--pentest", action="store_true", help="启用渗透验证探针（SQLi/XSS/路径穿越/命令注入/开放重定向/未授权服务），必须同时传 --authorized")
+    audit.add_argument("--authorized", action="store_true", help="确认你拥有目标系统的测试授权")
+    audit.add_argument("--param", help="与 --pentest 搭配，URL 中没有查询参数时用逗号指定要测试的参数名，如 id,page")
+    audit.add_argument("--insecure", action="store_true", help="访问自签名/无效 HTTPS 证书的目标时跳过证书校验")
     audit.add_argument("--quiet", action="store_true", help="仅输出文本结论，不打印完整报告（配合 -o 使用）")
 
     rules = sub.add_parser("rules", help="列出全部检查模块与规则")
@@ -54,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def collect_rules() -> list[dict]:
-    from .checks import code, config, deps, network, posture, secrets
+    from .checks import code, config, network, pentest, secrets, services, websec
 
     items: list[dict] = []
     for rule in secrets.SECRET_RULES:
@@ -65,6 +69,33 @@ def collect_rules() -> list[dict]:
         items.append(
             {"rule_id": f"SG-NET-001/{port.port}", "module": "network", "title": f"开放端口 {port.port}（{port.service}）", "severity": port.severity.value}
         )
+    for item in websec.SENSITIVE_PATHS:
+        items.append(
+            {"rule_id": "SG-WEB-006", "module": "websec", "title": f"敏感路径暴露：{item.path}（{item.title}）", "severity": item.severity.value}
+        )
+    for rule_id, module, title, severity, remediation in (
+        ("SG-WEB-001", "websec", "缺少 Web 安全响应头", "medium", ""),
+        ("SG-WEB-002", "websec", "响应头泄露服务器与框架版本", "low", ""),
+        ("SG-WEB-003", "websec", "Cookie 属性不完整", "medium", ""),
+        ("SG-WEB-004", "websec", "CORS 配置允许任意来源读取", "high", ""),
+        ("SG-WEB-005", "websec", "HTTP 未强制跳转到 HTTPS", "medium", ""),
+        ("SG-WEB-007", "websec", "Web 目录允许列举", "medium", ""),
+        ("SG-WEB-008", "websec", "服务端启用了不推荐的 HTTP 方法", "medium", ""),
+        ("SG-PENTEST-001", "pentest", "疑似 SQL 注入（报错型）", "critical", ""),
+        ("SG-PENTEST-002", "pentest", "疑似反射型 XSS", "high", ""),
+        ("SG-PENTEST-003", "pentest", "疑似路径穿越/任意文件读取", "high", ""),
+        ("SG-PENTEST-004", "pentest", "疑似命令注入", "critical", ""),
+        ("SG-PENTEST-005", "pentest", "开放重定向", "medium", ""),
+        ("SG-PENTEST-006", "pentest", "参数注入探测未发现明显问题（提示）", "info", ""),
+        ("SG-SVC-001", "services", "Redis 未授权访问", "high", ""),
+        ("SG-SVC-002", "services", "Memcached 未授权访问", "medium", ""),
+        ("SG-SVC-003", "services", "FTP 允许匿名登录", "high", ""),
+        ("SG-SVC-004", "services", "Elasticsearch 未授权访问", "high", ""),
+        ("SG-SVC-005", "services", "Docker Remote API 未授权访问", "critical", ""),
+        ("SG-SVC-006", "services", "etcd 未授权访问", "high", ""),
+        ("SG-SVC-007", "services", "Consul 未授权访问", "high", ""),
+    ):
+        items.append({"rule_id": rule_id, "module": module, "title": title, "severity": severity})
     builtin = [
         ("SG-DEP-001", "deps", "依赖命中 OSV 已知漏洞（--online）", "high"),
         ("SG-DEP-002", "deps", "OSV 查询失败（提示）", "info"),
@@ -121,6 +152,13 @@ def _cmd_audit(args) -> int:
         print(f"错误：{root} 不是目录", file=sys.stderr)
         return EXIT_USAGE
 
+    if args.pentest and not args.authorized:
+        print(
+            "错误：--pentest 会向目标发送主动探测载荷。请确认你拥有该目标的测试授权，并同时传入 --authorized。",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+
     skip = {item.strip() for item in args.skip.split(",") if item.strip()}
     unknown = skip - set(CHECK_MODULES)
     if unknown:
@@ -133,6 +171,10 @@ def _cmd_audit(args) -> int:
         "host": args.host,
         "ports": args.ports,
         "url": args.url,
+        "pentest": args.pentest,
+        "authorized": args.authorized,
+        "param": args.param,
+        "insecure": args.insecure,
         "target_label": str(root.resolve()),
     }
     report = run_audit(root, options=options, skip=skip)

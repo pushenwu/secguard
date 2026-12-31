@@ -92,14 +92,98 @@ def parse_package_json(text: str, rel: str) -> tuple[list[Dependency], list[str]
     return deps, unpinned
 
 
+def parse_package_lock(text: str, rel: str) -> tuple[list[Dependency], list[str]]:
+    """解析 package-lock.json v1/v2/v3，其中版本都已锁定。"""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return [], []
+    deps: list[Dependency] = []
+    packages = data.get("packages")
+    if isinstance(packages, dict):
+        for key, meta in packages.items():
+            if not key or not isinstance(meta, dict) or not meta.get("version"):
+                continue
+            name = meta.get("name") or key.split("node_modules/")[-1]
+            deps.append(Dependency(name=name, ecosystem="npm", version=str(meta["version"]), spec=str(meta["version"]), source=rel, line=0))
+    else:
+        for name, meta in (data.get("dependencies") or {}).items():
+            if isinstance(meta, dict) and meta.get("version"):
+                deps.append(Dependency(name=name, ecosystem="npm", version=str(meta["version"]), spec=str(meta["version"]), source=rel, line=0))
+    return deps, []
+
+
+_GO_REQUIRE_LINE = re.compile(r"^\s*(?:require\s+)?([A-Za-z0-9.\-_/~]+)\s+(v[0-9][0-9A-Za-z.\-+]*)")
+
+
+def parse_go_mod(text: str, rel: str) -> tuple[list[Dependency], list[str]]:
+    deps: list[Dependency] = []
+    in_block = False
+    for lineno, raw in enumerate(text.splitlines(), start=1):
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("require ("):
+            in_block = True
+            continue
+        if in_block and line == ")":
+            in_block = False
+            continue
+        if line.startswith("require "):
+            line = line[len("require "):].strip()
+        elif not in_block:
+            continue
+        match = _GO_REQUIRE_LINE.match(line)
+        if match and not match.group(2).endswith("+incompatible"):
+            deps.append(
+                Dependency(name=match.group(1), ecosystem="Go", version=match.group(2), spec=match.group(2), source=rel, line=lineno)
+            )
+    return deps, []
+
+
+_POM_DEPENDENCY = re.compile(r"<dependency>(.*?)</dependency>", re.S)
+_XML_TAG = lambda name: re.compile(rf"<{name}>\s*([^<]+?)\s*</{name}>")  # noqa: E731
+
+
+def parse_pom_xml(text: str, rel: str) -> tuple[list[Dependency], list[str]]:
+    deps: list[Dependency] = []
+    for block in _POM_DEPENDENCY.findall(text):
+        group = _XML_TAG("groupId").search(block)
+        artifact = _XML_TAG("artifactId").search(block)
+        version = _XML_TAG("version").search(block)
+        if not (group and artifact):
+            continue
+        name = f"{group.group(1)}:{artifact.group(1)}"
+        spec = version.group(1) if version else "*"
+        resolved = spec if version and "${" not in spec else None
+        deps.append(
+            Dependency(
+                name=name,
+                ecosystem="Maven",
+                version=resolved,
+                spec=spec,
+                source=rel,
+                line=0,
+            )
+        )
+    return deps, []
+
+
 def collect_dependencies(ctx: AuditContext) -> tuple[list[Dependency], dict[str, list[str]]]:
     deps: list[Dependency] = []
     unpinned: dict[str, list[str]] = {}
     for source in ctx.files:
-        if source.name.lower().startswith("requirements") and source.ext == "txt":
+        name_lower = source.name.lower()
+        if name_lower.startswith("requirements") and source.ext == "txt":
             parsed, unp = parse_requirements(source.text, source.rel)
         elif source.name == "package.json":
             parsed, unp = parse_package_json(source.text, source.rel)
+        elif source.name == "package-lock.json":
+            parsed, unp = parse_package_lock(source.text, source.rel)
+        elif source.name == "go.mod":
+            parsed, unp = parse_go_mod(source.text, source.rel)
+        elif source.name == "pom.xml":
+            parsed, unp = parse_pom_xml(source.text, source.rel)
         else:
             continue
         deps.extend(parsed)
@@ -181,7 +265,6 @@ def _check_dep_online(dep: Dependency) -> list[Finding]:
 def run(ctx: AuditContext) -> list[Finding]:
     deps, unpinned = collect_dependencies(ctx)
     findings: list[Finding] = []
-
     for rel, names in unpinned.items():
         shown = ", ".join(names[:8]) + ("…" if len(names) > 8 else "")
         findings.append(

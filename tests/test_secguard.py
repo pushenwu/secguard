@@ -241,7 +241,7 @@ class NetworkTests(ProjectCase):
         self.assertNotIn("network", report.checks_run)
 
     def test_plain_http_url_flagged(self):
-        report = self.audit(url="http://example.com")
+        report = run_audit(self.root, options={"url": "http://example.com"}, skip={"websec"})
         self.assertIn("SG-NET-010", self.rule_ids(report))
 
 

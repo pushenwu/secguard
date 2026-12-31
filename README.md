@@ -1,29 +1,35 @@
 # secguard — 自动化网络安全审查工具
 
-一个零第三方依赖的 Python 命令行工具（Python ≥ 3.10），对项目目录和本机做一次“体检”式安全审查，输出 Markdown / JSON 报告，并可作为 CI 门禁按严重级别返回非零退出码。
+一个零第三方依赖的 Python 命令行工具（Python ≥ 3.10），对项目目录、Web 站点和主机做“体检 + 验证”式安全评估：发现凭据泄露、危险代码、依赖漏洞、配置错误、Web 安全基线缺陷与可直接利用的注入点，输出 Markdown / JSON / HTML 报告，并可作为 CI 门禁按严重级别返回非零退出码。
 
-| 检查模块 | 内容 |
-| --- | --- |
-| `secrets` | 硬编码凭据扫描：AWS Key、GitHub/Slack 令牌、私钥块、口令赋值、带密码的连接串（报告内自动脱敏） |
-| `code` | 危险代码用法：动态执行、pickle 反序列化、yaml 不安全加载、`shell=True`、SQL 字符串拼接、关闭 TLS 校验、`innerHTML`、弱哈希、调试模式、C 危险函数等（按语言扩展名生效） |
-| `deps` | 解析 `requirements*.txt` / `package.json`：未锁定版本的依赖；加 `--online` 时调用 OSV 漏洞库核对已知 CVE/GHSA |
-| `config` | `.env` 与密钥文件是否被 `.gitignore` 排除、Dockerfile 以 root 运行、`:latest` 基础镜像、`curl | sh`、`privileged`、挂载 `docker.sock` |
-| `posture` | 本机防护状态（`--system`）：Windows 防火墙/Defender 实时防护/SMBv1/UAC；Linux 防火墙/SSH 配置 |
-| `network` | 开放端口扫描（`--host`）与 HTTPS 证书、协议版本、到期检查（`--url`） |
+| 检查模块 | 触发方式 | 内容 |
+| --- | --- | --- |
+| `secrets` | 默认 | 硬编码凭据扫描：AWS Key、GitHub/Slack 令牌、私钥块、口令赋值、带密码的连接串（报告内自动脱敏） |
+| `code` | 默认 | 危险代码用法：动态执行、pickle 反序列化、yaml 不安全加载、`shell=True`、SQL 字符串拼接、关闭 TLS 校验、`innerHTML`、弱哈希、调试模式、C 危险函数等（按语言扩展名生效） |
+| `deps` | 默认 / `--online` | 解析 `requirements*.txt`、`package.json`、`package-lock.json`、`go.mod`、`pom.xml`：未锁定版本的依赖；加 `--online` 时调用 OSV 漏洞库核对已知 CVE/GHSA |
+| `config` | 默认 | `.env` 与密钥文件是否被 `.gitignore` 排除、Dockerfile 以 root 运行、`:latest` 基础镜像、`curl \| sh`、`privileged`、挂载 `docker.sock` |
+| `websec` | `--url` | Web 安全基线：安全响应头、Cookie 属性、CORS 配置、HTTP→HTTPS 强制跳转、敏感路径暴露（`.git`、`.env`、Actuator、备份文件、Swagger 等 25 条）、目录列举、危险 HTTP 方法、版本信息泄露 |
+| `pentest` | `--pentest --authorized --url` | 参数注入验证：报错型 SQL 注入、反射型 XSS、路径穿越/任意文件读取、命令注入（`id` 回显）、开放重定向 |
+| `services` | `--pentest --authorized --host` | 未授权服务探测：Redis、Memcached、FTP 匿名登录、Elasticsearch、Docker Remote API、etcd、Consul |
+| `posture` | `--system` | 本机防护状态：Windows 防火墙 / Defender 实时防护 / SMBv1 / UAC；Linux 防火墙与 sshd 配置 |
+| `network` | `--host` / `--url` | 30+ 常见高危端口扫描（数据库、Redis、RDP、SMB、Docker、Kubelet 等）与 HTTPS 证书、协议版本、到期检查 |
 
 ## 快速开始
 
 ```bash
-# 审查当前项目（源码/依赖/配置）
+# 1. 审查当前项目（源码 / 依赖 / 配置）
 python -m secguard audit .
 
-# 本机全面体检：项目 + 本机防护 + 本机端口
+# 2. 本机全面体检：项目 + 本机防护 + 本机端口
 python -m secguard audit . --system --host 127.0.0.1 -o reports/audit.md
 
-# 联网核对依赖漏洞
+# 3. 联网核对依赖漏洞
 python -m secguard audit . --online --format json -o reports/audit.json
 
-# 看全部规则
+# 4. Web 安全基线 + 渗透验证（需你有目标授权）
+python -m secguard audit . --url "http://127.0.0.1:8080/?id=1&q=1" --pentest --authorized -o reports/web.html --format html
+
+# 5. 看全部规则
 python -m secguard rules
 ```
 
@@ -33,18 +39,34 @@ python -m secguard rules
 
 | 参数 | 说明 |
 | --- | --- |
-| `--format markdown\|json` | 报告格式，默认 `markdown` |
+| `--format markdown\|json\|html` | 报告格式，默认 `markdown` |
 | `-o, --output FILE` | 把报告写入文件（UTF-8） |
 | `--fail-on critical\|high\|medium\|low\|none` | 达到该级别返回退出码 `2`，默认 `high`；`none` 只报告不拦截 |
 | `--skip secrets,code,...` | 跳过指定检查模块 |
 | `--online` | 通过 OSV API（api.osv.dev）核对依赖已知漏洞 |
 | `--system` | 检查本机安全防护状态（Windows 用 PowerShell 读取，Linux 读 ufw/firewalld/sshd_config） |
-| `--host HOST` | 扫描该主机常见端口（数据库、Redis、RDP、SMB、Telnet 等 25 个高危/常见端口） |
-| `--ports 22,80,443` | 配合 `--host` 自定义端口列表 |
-| `--url https://example.com` | 检查 HTTPS 证书链、TLS 版本、到期时间 |
+| `--host HOST` | 扫描该主机常见端口；`--ports 22,443` 可自定义端口列表 |
+| `--url URL` | HTTPS 证书 / TLS 版本检查 + Web 安全基线检查 |
+| `--pentest` | 开启主动验证探针，必须同时传入 `--authorized` |
+| `--authorized` | 声明你拥有目标系统的测试授权 |
+| `--param id,page` | 与 `--pentest` 搭配：URL 中没有查询参数时指定要测试的参数名 |
+| `--insecure` | 对自签名证书的目标跳过证书校验 |
 | `--quiet` | 只打印一行结论（配合 `-o` 使用） |
 
 退出码：`0` 正常，`2` 存在达到 `--fail-on` 阈值的发现，`1` 参数或路径错误。
+
+## 渗透验证能做什么、不能做什么
+
+`--pentest` 下的所有探测都是**只读、无破坏性**的：只在查询参数后追加探测载荷并检查响应特征，不写数据、不删数据、不做口令爆破。
+
+- 报错型 SQL 注入：追加 `'` / `"` 并匹配各数据库的错误特征
+- 反射型 XSS：注入 `<script>` / `<svg onload>` 标记并检查是否未转义地反射
+- 路径穿越：注入 `../../etc/passwd`、`..\windows\win.ini` 并检查系统文件特征
+- 命令注入：注入 `;id` 等分隔符并检测 `uid=` 回显
+- 开放重定向：对 `next` / `redirect` / `url` 等参数注入外部域名并检查 `Location`
+- 未授权服务：Redis `PING`、Memcached `version`、FTP 匿名登录、Elasticsearch / Docker API / etcd / Consul 的匿名只读接口
+
+**局限**：这是基于特征的探针，不覆盖盲注、时间盲注、二阶注入、存储型 XSS、业务逻辑漏洞与认证绕过，不能替代人工渗透测试；发现命中后请复核确认再修复。**未获授权请勿对他人系统使用 `--host`、`--url`、`--pentest`。**
 
 ## 评分
 
@@ -60,17 +82,21 @@ python -m secguard audit . --online --fail-on high -o secguard-report.md
 
 ## 忽略规则
 
-在项目根目录放 `.secguardignore`，每行一条文件名通配（如 `tests`、`examples`、`*.min.js`），匹配到的路径不参与源码/密钥/配置扫描（`--host`、`--url`、`--system` 不受影响）。
+在项目根目录放 `.secguardignore`，每行一条文件名通配（如 `tests`、`examples`、`*.min.js`），匹配到的路径不参与源码/密钥/配置扫描（`--host`、`--url`、`--system`、`--pentest` 不受影响）。
 
-## 使用边界
+## 示例
 
-- 端口扫描与证书检查只应针对你拥有或已获得书面授权的目标；工具默认只扫内置常见端口，连接超时 0.6 秒，不做任何利用行为。
-- `secrets` / `code` 规则基于正则，可能有漏报和误报，报告中的证据和修复建议请人工复核。
-- 在线依赖查询会把“包名 + 版本号”发送给 OSV 公共 API；不传 `--online` 时没有任何网络请求。
+```bash
+# 故意留漏洞的源码项目
+python -m secguard audit examples/vulnerable-app
+
+# 故意留漏洞的 Web 服务（标准库实现，可直接运行）
+python examples/vulnerable-web/server.py 8080
+python -m secguard audit . --url "http://127.0.0.1:8080/?id=1&q=1&file=1&next=1&cmd=1" --pentest --authorized --format html -o reports/web.html
+```
 
 ## 开发
 
 ```bash
-python -m unittest discover -s tests      # 34 个用例
-python -m secguard audit examples/vulnerable-app   # 故意留漏洞的示例项目
+python -m unittest discover -s tests      # 48 个用例
 ```
